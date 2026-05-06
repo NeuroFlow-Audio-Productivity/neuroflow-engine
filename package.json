@@ -1,0 +1,54 @@
+{
+  "name": "@neuroflow/engine",
+  "private": false,
+  "version": "0.1.0",
+  "description": "Browser-native binaural, noise, music, and modulation audio engine for focus, relax, and sleep sessions.",
+  "type": "module",
+  "license": "MIT",
+  "author": "",
+  "keywords": [
+    "audio",
+    "binaural",
+    "brainwave",
+    "web-audio",
+    "focus",
+    "sleep"
+  ],
+  "main": "./dist/neuroflow-engine.umd.cjs",
+  "module": "./dist/neuroflow-engine.es.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/neuroflow-engine.es.js",
+      "require": "./dist/neuroflow-engine.umd.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -p tsconfig.build.json && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^24.10.1",
+    "eslint": "^9.39.1",
+    "pinia": "^3.0.4",
+    "prettier": "^3.6.2",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.46.3",
+    "vite": "^8.0.10",
+    "vitest": "^4.0.14"
+  }
+}

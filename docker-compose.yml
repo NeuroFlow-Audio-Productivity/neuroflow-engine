@@ -1,0 +1,14 @@
+services:
+  neuroflow-engine:
+    build:
+      context: .
+      target: dev
+    ports:
+      - '5175:5173'
+    volumes:
+      - .:/app
+      - neuroflow_engine_node_modules:/app/node_modules
+    command: npm run dev
+
+volumes:
+  neuroflow_engine_node_modules:
