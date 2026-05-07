@@ -52,16 +52,23 @@ app.innerHTML = `
       </div>
       <div class="header-actions">
         <div class="preference-controls">
-          <label class="select-control language-control">
+          <div class="select-control language-control">
             <span data-i18n="language.label">Language</span>
-            <select data-language>
+            <div class="language-select" data-language-select>
+              <button class="language-select-button" data-language-toggle type="button" aria-haspopup="listbox" aria-expanded="false">
+                <span data-language-selected-label>EN</span>
+              </button>
+              <div class="language-options" data-language-options role="listbox">
               ${LANGUAGES.map(
                 (language) => `
-                  <option value="${language.id}">${language.label}</option>
+                  <button class="language-option" data-language-option="${language.id}" role="option" type="button" aria-selected="false">
+                    ${language.id === 'pt-BR' ? 'PT-BR' : language.id.toUpperCase()}
+                  </button>
                 `,
               ).join('')}
-            </select>
-          </label>
+              </div>
+            </div>
+          </div>
           <div class="select-control palette-control">
             <span data-i18n="palette.label">Palette</span>
             <div class="palette-select" data-palette-select>
@@ -342,7 +349,11 @@ const paletteLabelKeys: Record<PaletteId, TranslationKey> = {
 }
 
 const status = document.querySelector<HTMLOutputElement>('[data-status]')
-const languageSelect = document.querySelector<HTMLSelectElement>('[data-language]')
+const languageSelect = document.querySelector<HTMLElement>('[data-language-select]')
+const languageToggle = document.querySelector<HTMLButtonElement>('[data-language-toggle]')
+const languageOptionsPanel = document.querySelector<HTMLElement>('[data-language-options]')
+const languageOptions = [...document.querySelectorAll<HTMLButtonElement>('[data-language-option]')]
+const languageSelectedLabel = document.querySelector<HTMLElement>('[data-language-selected-label]')
 const volume = document.querySelector<HTMLInputElement>('[data-volume]')
 const layerVolumeInputs = [...document.querySelectorAll<HTMLInputElement>('[data-layer-volume]')]
 const leftFrequencyInput = document.querySelector<HTMLInputElement>('[data-ear-frequency="left"]')
@@ -493,9 +504,7 @@ function applyTranslations(): void {
     }
   }
 
-  if (languageSelect) {
-    languageSelect.value = preferencesStore.language
-  }
+  updateLanguageUi()
 
   if (paletteSelect) {
     updatePaletteUi()
@@ -625,6 +634,58 @@ function updatePaletteUi(): void {
     option.classList.toggle('is-active', isActive)
     option.setAttribute('aria-selected', String(isActive))
   }
+}
+
+function getLanguageShortLabel(language: Language): string {
+  return language === 'pt-BR' ? 'PT-BR' : language.toUpperCase()
+}
+
+function updateLanguageUi(): void {
+  if (languageSelectedLabel) {
+    languageSelectedLabel.textContent = getLanguageShortLabel(preferencesStore.language)
+  }
+
+  for (const option of languageOptions) {
+    const isActive = option.dataset.languageOption === preferencesStore.language
+    option.classList.toggle('is-active', isActive)
+    option.setAttribute('aria-selected', String(isActive))
+  }
+}
+
+function positionLanguageMenu(): void {
+  if (!languageSelect || !languageOptionsPanel) {
+    return
+  }
+
+  const rect = languageSelect.getBoundingClientRect()
+  const viewportPadding = 12
+  const menuWidth = Math.min(126, globalThis.innerWidth - viewportPadding * 2)
+  const left = Math.min(
+    Math.max(viewportPadding, rect.left),
+    globalThis.innerWidth - menuWidth - viewportPadding,
+  )
+
+  languageOptionsPanel.style.setProperty('--language-menu-left', `${left}px`)
+  languageOptionsPanel.style.setProperty('--language-menu-top', `${rect.bottom + 8}px`)
+  languageOptionsPanel.style.setProperty('--language-menu-width', `${menuWidth}px`)
+}
+
+function setLanguageMenuOpen(isOpen: boolean): void {
+  if (isOpen && languageOptionsPanel && languageOptionsPanel.parentElement !== document.body) {
+    document.body.append(languageOptionsPanel)
+  }
+
+  if (isOpen) {
+    positionLanguageMenu()
+  }
+
+  languageSelect?.classList.toggle('is-open', isOpen)
+  languageOptionsPanel?.classList.toggle('is-open', isOpen)
+  languageToggle?.setAttribute('aria-expanded', String(isOpen))
+}
+
+function focusLanguageOption(language: Language): void {
+  languageOptions.find((option) => option.dataset.languageOption === language)?.focus()
 }
 
 function positionPaletteMenu(): void {
@@ -792,9 +853,16 @@ for (const card of presetCards) {
   })
 }
 
-languageSelect?.addEventListener('change', () => {
-  if (isSupportedLanguage(languageSelect.value)) {
-    setLanguage(languageSelect.value)
+languageToggle?.addEventListener('click', () => {
+  const isOpen = languageSelect?.classList.contains('is-open') ?? false
+  setLanguageMenuOpen(!isOpen)
+})
+
+languageToggle?.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    setLanguageMenuOpen(true)
+    focusLanguageOption(preferencesStore.language)
   }
 })
 
@@ -810,6 +878,36 @@ paletteToggle?.addEventListener('keydown', (event) => {
     focusPaletteOption(preferencesStore.palette)
   }
 })
+
+for (const option of languageOptions) {
+  option.addEventListener('click', () => {
+    const language = option.dataset.languageOption
+
+    if (language && isSupportedLanguage(language)) {
+      setLanguage(language)
+      setLanguageMenuOpen(false)
+      languageToggle?.focus()
+    }
+  })
+
+  option.addEventListener('keydown', (event) => {
+    const currentIndex = languageOptions.indexOf(option)
+
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setLanguageMenuOpen(false)
+      languageToggle?.focus()
+      return
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const direction = event.key === 'ArrowDown' ? 1 : -1
+      const nextIndex = (currentIndex + direction + languageOptions.length) % languageOptions.length
+      languageOptions[nextIndex]?.focus()
+    }
+  })
+}
 
 for (const option of paletteOptions) {
   option.addEventListener('click', () => {
@@ -844,12 +942,20 @@ for (const option of paletteOptions) {
 document.addEventListener('click', (event) => {
   const target = event.target as Node
 
+  if (languageSelect && !languageSelect.contains(target) && !languageOptionsPanel?.contains(target)) {
+    setLanguageMenuOpen(false)
+  }
+
   if (paletteSelect && !paletteSelect.contains(target) && !paletteOptionsPanel?.contains(target)) {
     setPaletteMenuOpen(false)
   }
 })
 
 globalThis.addEventListener('resize', () => {
+  if (languageSelect?.classList.contains('is-open')) {
+    positionLanguageMenu()
+  }
+
   if (paletteSelect?.classList.contains('is-open')) {
     positionPaletteMenu()
   }
@@ -858,6 +964,10 @@ globalThis.addEventListener('resize', () => {
 globalThis.addEventListener(
   'scroll',
   () => {
+    if (languageSelect?.classList.contains('is-open')) {
+      positionLanguageMenu()
+    }
+
     if (paletteSelect?.classList.contains('is-open')) {
       positionPaletteMenu()
     }
